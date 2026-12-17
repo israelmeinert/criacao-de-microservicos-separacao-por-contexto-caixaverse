@@ -1,0 +1,54 @@
+# Continue na MESMA execução de "java Demo.java servir" após terminar o roteiro.http.
+# Aqui representamos o emissor enviando diretamente à Folha em um ambiente de teste.
+
+### 18. Outro ID de mensagem para os mesmos totais. HTTP 200, novo=true para o evento.
+# O lançamento diário já existe. A chave de negócio evita uma segunda linha.
+# Repita o mesmo pedido e veja novo=false. A inbox reconhece o ID.
+POST http://127.0.0.1:8084/eventos
+Content-Type: application/json
+
+{
+  "eventId": "reenvio-a17",
+  "tipo": "ApuracaoFechada",
+  "schemaVersion": 1,
+  "dados": {
+    "matricula": "A17", "data": "2026-11-10", "versaoEscala": 1,
+    "previstos": 480, "trabalhados": 510, "saldo": 30
+  }
+}
+
+### 19. Outro evento para o mesmo dia, com totais conflitantes. HTTP 409.
+POST http://127.0.0.1:8084/eventos
+Content-Type: application/json
+
+{
+  "eventId": "conflito-a17",
+  "tipo": "ApuracaoFechada",
+  "schemaVersion": 1,
+  "dados": {
+    "matricula": "A17", "data": "2026-11-10", "versaoEscala": 1,
+    "previstos": 480, "trabalhados": 520, "saldo": 40
+  }
+}
+
+### 20. O gestor publica outra escala para um dia já fechado. HTTP 201, previstos=495.
+POST http://127.0.0.1:8081/escalas
+Content-Type: application/json
+
+{
+  "matricula": "A17", "data": "2026-11-10", "versao": 2,
+  "horarios": ["08:00", "12:00", "13:00", "17:15"]
+}
+
+### 21. Consulte até receber REVISAO com versaoEscala=2 e saldo nulo.
+GET http://127.0.0.1:8083/espelhos/A17/2026-11-10
+
+### 22. Tentar fechar a nova versão sem resolver a divergência. HTTP 409.
+POST http://127.0.0.1:8083/fechamentos
+Content-Type: application/json
+
+{"matricula":"A17","data":"2026-11-10","versaoEscala":2,"batidasEsperadas":4}
+
+### 23. O lançamento original continua em +30 min. O que faltaria para retificar para +15?
+GET http://127.0.0.1:8084/lancamentos/A17/2026-11-10
+

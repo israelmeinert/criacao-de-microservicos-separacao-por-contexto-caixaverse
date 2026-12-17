@@ -1,0 +1,87 @@
+# Execute "mvn package" e depois "java Demo.java servir" na raiz do laboratório.
+# Abra este arquivo no IntelliJ HTTP Client ou no VS Code com REST Client.
+# Envie um pedido por vez. Uma nova execução do lançador usa bancos novos.
+# O teste automático "java Demo.java" também simula a indisponibilidade da Folha.
+
+### 01. Planejamento publica a escala de Ana (201). A jornada prevista é de 480 minutos.
+POST http://127.0.0.1:8081/escalas
+Content-Type: application/json
+
+{
+  "matricula": "A17",
+  "data": "2026-11-10",
+  "versao": 1,
+  "horarios": ["08:00", "12:00", "13:00", "17:00"]
+}
+
+### 02. A confirmação anterior indica que a Apuração já recebeu a escala? Verifique a outbox.
+GET http://127.0.0.1:8081/outbox
+
+### 03. O relógio envia b1 (201). Repita este mesmo pedido para obter 200.
+POST http://127.0.0.1:8082/batidas
+Content-Type: application/json
+
+{"batidaId":"b1","matricula":"A17","data":"2026-11-10","hora":"08:00"}
+
+### 04. O mesmo identificador com um horário diferente gera conflito (409).
+POST http://127.0.0.1:8082/batidas
+Content-Type: application/json
+
+{"batidaId":"b1","matricula":"A17","data":"2026-11-10","hora":"08:01"}
+
+### 05. Chega o retorno do almoço antes da saída para almoço (201).
+POST http://127.0.0.1:8082/batidas
+Content-Type: application/json
+
+{"batidaId":"b3","matricula":"A17","data":"2026-11-10","hora":"13:00"}
+
+### 06. O relógio sincroniza b2 fora de ordem (201).
+POST http://127.0.0.1:8082/batidas
+Content-Type: application/json
+
+{"batidaId":"b2","matricula":"A17","data":"2026-11-10","hora":"12:00"}
+
+### 07. Consulte até ver PENDENTE, versaoEscala 1 e quantidadeBatidas 3.
+GET http://127.0.0.1:8083/espelhos/A17/2026-11-10
+
+### 08. O fechamento ainda tem uma pendência (409).
+POST http://127.0.0.1:8083/fechamentos
+Content-Type: application/json
+
+{"matricula":"A17","data":"2026-11-10","versaoEscala":1,"batidasEsperadas":4}
+
+### 09. A última saída chega às 17h30 (201).
+POST http://127.0.0.1:8082/batidas
+Content-Type: application/json
+
+{"batidaId":"b4","matricula":"A17","data":"2026-11-10","hora":"17:30"}
+
+### 10. Consulte até ver quatro eventos entregues. Quantos comandos o Registro recebeu?
+GET http://127.0.0.1:8082/outbox
+
+### 11. Confira PRONTO, 480 minutos previstos, 510 trabalhados e saldo de 30.
+GET http://127.0.0.1:8083/espelhos/A17/2026-11-10
+
+### 12. A Apuração ainda não conhece uma escala v2 (409).
+POST http://127.0.0.1:8083/fechamentos
+Content-Type: application/json
+
+{"matricula":"A17","data":"2026-11-10","versaoEscala":2,"batidasEsperadas":4}
+
+### 13. Confira que a Folha ainda não recebeu um lançamento (404).
+GET http://127.0.0.1:8084/lancamentos/A17/2026-11-10
+
+### 14. Feche o dia com v1 (201). Repita para conferir a idempotência (200).
+POST http://127.0.0.1:8083/fechamentos
+Content-Type: application/json
+
+{"matricula":"A17","data":"2026-11-10","versaoEscala":1,"batidasEsperadas":4}
+
+### 15. O espelho agora está FECHADO.
+GET http://127.0.0.1:8083/espelhos/A17/2026-11-10
+
+### 16. Consulte até ver um evento entregue e zero pendentes.
+GET http://127.0.0.1:8083/outbox
+
+### 17. A Folha recebeu os mesmos totais (200). Quem decidiu o saldo?
+GET http://127.0.0.1:8084/lancamentos/A17/2026-11-10
